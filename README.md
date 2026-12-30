@@ -15,7 +15,7 @@ When an AI agent connects to a remote server by SSHing into the physical host an
 
 - `SKILL.md` — Agent instructions and non-negotiable isolation rules
 - `scripts/rbox.sh` — CLI wrapper (`list`, `check`, `exec`, `sync`, `run-bg`, `status`, `logs`, `pull`)
-- `scripts/auto-update.sh` — Lightweight `git pull --ff-only` updater (`--check` throttled to once every 6 hours; set `REMOTE_DOCKER_OPS_AUTO_UPDATE=0` to disable)
+- `scripts/auto-update.sh` — Checks the latest GitHub Release and fast-forwards to its tag (`--check` throttled to once every 6 hours; set `REMOTE_DOCKER_OPS_AUTO_UPDATE=0` to disable)
 - `containers.example.json` — Example container registry template
 - `references/migrate-dind-to-ssh.md` — Hardened guide for humans migrating an existing DinD container to direct SSH
 
