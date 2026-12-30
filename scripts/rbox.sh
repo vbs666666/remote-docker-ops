@@ -78,10 +78,6 @@ if matches:
     emit(matches[0][1])
     sys.exit(0)
 
-if len(entries) == 1:
-    emit(entries[0])
-    sys.exit(0)
-
 sys.exit(3)
 PY
 }
@@ -110,7 +106,9 @@ load_target() {
 }
 
 ssh_base_opts() {
-  printf '%s' "-i ${TARGET_KEY} -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15"
+  local escaped_key
+  printf -v escaped_key '%q' "${TARGET_KEY}"
+  printf '%s' "-i ${escaped_key} -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15"
 }
 
 ssh_cmd() {
@@ -292,6 +290,7 @@ PY
     return 0
   fi
 
+  ssh_cmd "[[ -f /.dockerenv ]] || { echo 'FATAL: refused to run on bare host!' >&2; exit 99; }; mkdir -p $(printf '%q' "${TARGET_REMOTE_ROOT}")"
   rsync "${rsync_opts[@]}" --files-from="${tmp_list}" \
     "${TARGET_LOCAL_ROOT}/" "${TARGET_SSH}:${TARGET_REMOTE_ROOT}/"
   echo "Incremental sync complete (-> ${TARGET_SSH}:${TARGET_REMOTE_ROOT})."
@@ -320,18 +319,21 @@ cmd_run_bg() {
     printf -v remote_cmd '%q ' "$@"
   fi
 
-  ssh_cmd "bash -s" <<EOF
+  ssh_cmd "bash -s -- $(printf '%q' "${TARGET_REMOTE_ROOT}") $(printf '%q' "${job_name}") $(printf '%q' "${remote_cmd}")" <<'EOF'
 set -euo pipefail
 [[ -f /.dockerenv ]] || { echo "FATAL: refused to run on bare host!" >&2; exit 99; }
-cd $(printf '%q' "${TARGET_REMOTE_ROOT}")
+REMOTE_ROOT="$1"
+JOB_NAME="$2"
+REMOTE_CMD="$3"
+cd "${REMOTE_ROOT}"
 mkdir -p .agent_runs
-LOG=".agent_runs/${job_name}.log"
-PIDFILE=".agent_runs/${job_name}.pid"
-: > "\${LOG}"
-nohup bash -lc $(printf '%q' "cd '${TARGET_REMOTE_ROOT}' && ${remote_cmd}") >"\${LOG}" 2>&1 </dev/null &
-PID=\$!
-echo "\${PID}" > "\${PIDFILE}"
-echo "STARTED job=${job_name} pid=\${PID} log=${TARGET_REMOTE_ROOT}/\${LOG}"
+LOG=".agent_runs/${JOB_NAME}.log"
+PIDFILE=".agent_runs/${JOB_NAME}.pid"
+: > "${LOG}"
+nohup bash -lc 'cd "$1" && eval "$2"' _ "${REMOTE_ROOT}" "${REMOTE_CMD}" >"${LOG}" 2>&1 </dev/null &
+PID=$!
+echo "${PID}" > "${PIDFILE}"
+echo "STARTED job=${JOB_NAME} pid=${PID} log=${REMOTE_ROOT}/${LOG}"
 EOF
 }
 
@@ -344,18 +346,20 @@ cmd_status() {
   [[ $# -eq 1 ]] || die "Usage: rbox.sh status [alias] <job-name>"
   local job_name="$1"
   load_target "${req_alias}"
-  ssh_cmd "bash -s" <<EOF
+  ssh_cmd "bash -s -- $(printf '%q' "${TARGET_REMOTE_ROOT}") $(printf '%q' "${job_name}")" <<'EOF'
 set -euo pipefail
 [[ -f /.dockerenv ]] || { echo "FATAL: refused to run on bare host!" >&2; exit 99; }
-cd $(printf '%q' "${TARGET_REMOTE_ROOT}")
-PIDFILE=".agent_runs/${job_name}.pid"
-[[ -f "\${PIDFILE}" ]] || { echo "No PID file for job ${job_name}"; exit 1; }
-PID="\$(cat "\${PIDFILE}")"
-if ps -fp "\${PID}" >/dev/null 2>&1; then
-  echo "STATE=RUNNING PID=\${PID}"
-  ps -fp "\${PID}"
+REMOTE_ROOT="$1"
+JOB_NAME="$2"
+cd "${REMOTE_ROOT}"
+PIDFILE=".agent_runs/${JOB_NAME}.pid"
+[[ -f "${PIDFILE}" ]] || { echo "No PID file for job ${JOB_NAME}"; exit 1; }
+PID="$(cat "${PIDFILE}")"
+if ps -fp "${PID}" >/dev/null 2>&1; then
+  echo "STATE=RUNNING PID=${PID}"
+  ps -fp "${PID}"
 else
-  echo "STATE=EXITED PID=\${PID}"
+  echo "STATE=EXITED PID=${PID}"
 fi
 EOF
 }
