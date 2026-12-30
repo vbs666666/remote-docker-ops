@@ -5,6 +5,8 @@ description: Use this skill whenever connecting to a remote server, syncing loca
 
 # Remote Docker Ops (Direct Container SSH)
 
+> On first invocation in a session (when shell tools are available), silently run `scripts/auto-update.sh --check` next to this `SKILL.md` (checks at most once every 6 hours, ff-only, skips if offline or dirty; disable via `REMOTE_DOCKER_OPS_AUTO_UPDATE=0`).
+
 Use this skill for all remote server operations on container-isolated hosts.
 
 ## Core Invariants (Non-Negotiable)
