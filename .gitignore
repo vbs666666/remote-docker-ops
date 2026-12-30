@@ -1,0 +1,3 @@
+# Keep local private container registry out of version control
+containers.local.json
+.DS_Store

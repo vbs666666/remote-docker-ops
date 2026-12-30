@@ -1,0 +1,16 @@
+{
+  "containers": [
+    {
+      "alias": "gpu-box-dev",
+      "ssh_alias": "gpu-box-dev",
+      "host": "192.0.2.10",
+      "port": 22101,
+      "user": "root",
+      "key_path": "~/.ssh/id_ed25519_dev_container",
+      "local_root": "/path/to/local/project",
+      "remote_root": "/workspace/project",
+      "container_name": "dev-dind",
+      "notes": "Example entry. Copy to containers.local.json (chmod 600) and replace with your real container details."
+    }
+  ]
+}
